@@ -488,8 +488,8 @@ public partial class TriggersPage : UserControl
     }
 
     /// <summary>
-    /// "Only while fishing": FishIO turns WoW's music and ambience off while a pole is in hand, so a splash over music
-    /// or ambience isn't yours. Says plainly when FishIO isn't there to tell.
+    /// "Only while fishing": a splash only counts within 30 seconds of IO Hub hearing your fishing cast, which is as
+    /// long as a cast lasts.
     /// </summary>
     UIElement OnlyWhileFishing(Trigger t)
     {
@@ -501,16 +501,11 @@ public partial class TriggersPage : UserControl
         };
         toggle.Click += (_, _) => { t.OnlyWhileFishing = toggle.IsChecked == true; Save(); };
         box.Children.Add(toggle);
-        bool fishIO = _engine.Wow.State == Integrations.WowListenState.Listening
-            ? _engine.Wow.FishIOHere
-            : Integrations.FishIOAddon.Find().Count > 0;
+        string last = _engine.Wow.LastCastAt is { } at ? $" Last cast heard at {at:t}." : "";
         box.Children.Add(Note(!t.OnlyWhileFishing
             ? "Every splash that matches rumbles, fishing or not."
-            : fishIO
-                ? "Rumbles only while FishIO has WoW's music and ambience off, which is while a fishing pole is in hand. "
-                  + "A splash over music or ambience is ignored. Turn this off if you fish with FishIO's focus mode off."
-                : "Needs FishIO, which isn't installed for this WoW: without it IO Hub can't tell when you're fishing, "
-                  + "so every splash that matches rumbles."));
+            : "Rumbles only within 30 seconds of IO Hub hearing your fishing cast (as long as a cast lasts), so splashes "
+              + "while you're not fishing are ignored. Turn this off if bites are missed with your cast's sound turned down." + last));
         return box;
     }
 

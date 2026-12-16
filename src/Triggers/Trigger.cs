@@ -103,8 +103,8 @@ public sealed class Trigger
     public float? MinLevelDb { get; set; }
 
     /// <summary>
-    /// WoW fishing bite only: rumble only while FishIO's focus mode has WoW's music and ambience off, which is while a
-    /// fishing pole is in hand. Has no effect where FishIO isn't installed for the WoW that's running.
+    /// WoW fishing bite only: rumble only within 30 seconds of hearing your fishing cast (the cast channels for 30),
+    /// so splashes while you're not fishing don't count.
     /// </summary>
     public bool OnlyWhileFishing { get; set; } = true;
 

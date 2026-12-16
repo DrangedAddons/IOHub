@@ -74,20 +74,23 @@ public sealed class WowFishing : IDisposable
     const int YourSplashes = 15;
 
     /// <summary>
-    /// With FishIO's focus mode on (pole in hand) WoW's music and ambience are off, so the 200 ms before a splash are
-    /// near silent. On 26 Nov the four rumbles with FishIO quiet had -65 to -69 dBFS there; the 91 with music or
-    /// ambience playing had -30 to -7, and none of those were fishing. This sits in the gap.
+    /// "Only while fishing": a bite only counts this long after your fishing cast was heard. The cast channels for 30
+    /// seconds and the bite comes within it; 2 more cover the time the cast takes to be recognised.
     /// </summary>
-    const float FishingQuietDb = -45;
+    const int CastWindowMs = 32_000;
 
-    // Whether FishIO is installed for the WoW that's playing: only then does a noisy background mean "not fishing".
-    // Looked up on the UI thread at each scan, read on the matcher's.
-    volatile bool _fishIOHere;
-    uint _flavorPid;
-    string? _flavor;
+    /// <summary>
+    /// How close to the cast a sound must be. On WoW's own files: the cast alone (at 0, -12 and -24 dB) and under zone
+    /// music 6 to 20 dB quieter than it matched at 0.89 or better and within 6 dB of tone; the bite splashes, the
+    /// jump splashes, 90 s of music and 146 random game sounds came no closer than 0.72, or 8.8 dB of tone.
+    /// </summary>
+    const float CastMinCorr = 0.80f, CastMaxShapeDb = 7, CastMinRiseDb = 3;
 
-    /// <summary>FishIO is installed for the WoW that's running, so "only while fishing" applies.</summary>
-    public bool FishIOHere => _fishIOHere;
+    // When the last cast was heard (Environment.TickCount64), on the matcher's thread.
+    long _lastCast = long.MinValue / 2;
+
+    /// <summary>When a fishing cast was last heard, or null if none has been yet.</summary>
+    public DateTime? LastCastAt { get; private set; }
 
     /// <summary>How loud the last splash that rumbled was, dBFS, for the meter. Null until one has.</summary>
     public float? LastSplashDb { get; private set; }
@@ -161,7 +164,6 @@ public sealed class WowFishing : IDisposable
             var state = _sessions.Count == 0 ? WowListenState.NoGame : WowListenState.Listening;
             if (state != _state) SwitchLog.Write(state == WowListenState.Listening ? "WoW fishing: hearing WoW" : "WoW fishing: WoW isn't making sound");
             SetState(state);
-            CheckFishIO();
             // No WoW: nothing to read until the next look, so tick slowly instead of every 25 ms.
             _timer.Interval = TimeSpan.FromMilliseconds(_sessions.Count == 0 ? 500 : 25);
         }
@@ -189,30 +191,6 @@ public sealed class WowFishing : IDisposable
         }
     }
 
-    /// <summary>Which WoW is playing (its folder: _forever_, _retail_…) and whether FishIO is installed there.</summary>
-    void CheckFishIO()
-    {
-        if (_sessions.Count == 0) { _fishIOHere = false; return; }
-        if (_flavorPid != _wowPid)
-        {
-            _flavorPid = _wowPid;
-            try
-            {
-                using var p = Process.GetProcessById((int)_wowPid);
-                _flavor = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(p.MainModule?.FileName));
-            }
-            catch { _flavor = null; }
-        }
-        bool here = _flavor != null && FishIOAddon.Find().Any(i => string.Equals(i.Flavor, _flavor, StringComparison.OrdinalIgnoreCase));
-        if (here != _fishIOHere)
-        {
-            _fishIOHere = here;
-            SwitchLog.Write(here ? $"WoW fishing: FishIO is installed for {_flavor}, so splashes only count while its focus mode is on"
-                                 : $"WoW fishing: FishIO isn't installed for {_flavor ?? "this WoW"}, so every splash counts");
-            StateChanged?.Invoke();
-        }
-    }
-
     // ---------------- matching the splash ----------------
 
     void StartEars(uint pid)
@@ -221,7 +199,7 @@ public sealed class WowFishing : IDisposable
         var ears = new Ears(pid);
         var ui = _timer.Dispatcher;
         var matcher = new SplashMatcher();
-        long nextQpc = 0, lastNear = 0, lastIgnored = 0;
+        long nextQpc = 0, lastNear = 0, lastIgnored = 0, lastCastLogged = 0, lastNearCast = 0;
         // The sound burst going on now, for the miss log: its best score, when it started, and whether it rumbled.
         SplashScore? burstBest = null;
         long burstStart = 0, burstLastLoud = 0;
@@ -244,6 +222,7 @@ public sealed class WowFishing : IDisposable
                 if (--pending.FramesLeft <= 0) Decide(now);
             }
             if (scored is not { } score) return;
+            HearCast(score, now);
             bool any = false;
             foreach (var rule in _rules)
             {
@@ -255,10 +234,10 @@ public sealed class WowFishing : IDisposable
                 string? quiet = rule.MinLevelDb is { } min
                     ? score.LevelDb < min ? $"below the {min:0} dBFS threshold" : null
                     : OtherAngler(score.LevelDb) is { } yours ? $"{yours - score.LevelDb:0} dB quieter than yours, someone else's" : null;
-                // Not fishing: FishIO would have WoW's music and ambience off if a pole were in hand.
-                float before = score.LevelDb - score.RiseDb;
-                if (quiet == null && rule.OnlyWhileFishing && _fishIOHere && before > FishingQuietDb)
-                    quiet = $"with music or ambience playing ({before:0} dBFS just before), so no pole in hand";
+                // Not fishing: no cast heard in the last 30 seconds.
+                long sinceCast = now - _lastCast;
+                if (quiet == null && rule.OnlyWhileFishing && sinceCast > CastWindowMs)
+                    quiet = _lastCast < 0 ? "with no fishing cast heard yet" : $"with no fishing cast heard in the last 30 s (last one {sinceCast / 1000} s ago)";
                 if (quiet != null)
                 {
                     burstHit = true;
@@ -277,6 +256,26 @@ public sealed class WowFishing : IDisposable
             }
         }
 
+        // The fishing cast: opens the window a bite counts in. One log line per cast; near misses too, at most one every
+        // 3 s, so a cast that wasn't recognised shows how far off it was.
+        void HearCast(SplashScore score, long now)
+        {
+            if (score.RiseDb < CastMinRiseDb) return;
+            if (score.CastCorr >= CastMinCorr && score.CastShapeDb <= CastMaxShapeDb)
+            {
+                _lastCast = now;
+                if (now - lastCastLogged < 2000) return;
+                lastCastLogged = now;
+                LastCastAt = DateTime.Now;
+                SwitchLog.Write($"WoW fishing: cast heard ({score.CastText})");
+            }
+            else if (score.CastCorr >= 0.7f && score.CastShapeDb <= 9 && now - lastNearCast >= 3000 && now - lastCastLogged >= 3000)
+            {
+                lastNearCast = now;
+                SwitchLog.Write($"WoW fishing: maybe a cast, not close enough ({score.CastText})");
+            }
+        }
+
         // The bite or someone jumping or landing in the water? Over the 300 ms since it matched, which it came closest
         // to. A jump splash starts much like the bite, but by then it's clearly one or the other.
         void Decide(long now)
@@ -291,7 +290,7 @@ public sealed class WowFishing : IDisposable
                 SwitchLog.Write($"WoW fishing: ignored, sounds like someone jumping or landing in the water ({heard})");
                 return;
             }
-            SwitchLog.Write($"WoW fishing: splash heard ({heard})");
+            SwitchLog.Write($"WoW fishing: splash heard ({heard}, {(now - _lastCast) / 1000.0:0.0} s after the cast)");
             foreach (var rule in c.Rules)
             {
                 rule.LastHit = now;

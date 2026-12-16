@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.1-beta.1
+- **WoW fishing bite rumbles again while you fish.** 0.10.0's *Only while fishing* went by how quiet WoW was just
+  before a splash, expecting FishIO to have the music and ambience off. Fishing somewhere loud (or with that sound
+  back on) read as not fishing, so real bites were dropped. It now listens for your **fishing cast** instead: a
+  splash only rumbles within 30 seconds of IO Hub hearing you cast, which is how long a cast lasts. It works
+  whatever the music, ambience and effects are doing, and doesn't need FishIO.
+  - The cast is recognised from WoW's own cast sound (sound kit 3354), measured the same way as the bite. On WoW's
+    files it was caught alone at three volumes and under zone music 6 to 20 dB quieter than it; the bite and jump
+    splashes, 90 seconds of music and 146 random game sounds never came close.
+  - The trigger shows when it last heard your cast. switch.log notes each cast heard, near misses, each splash
+    ignored for having no cast before it, and how long after the cast each bite came.
+- **The fourth bite splash.** WoW plays one of four splash files for a bite; IO Hub only knew three, so about one
+  bite in four could be missed. It now knows all four.
+
 ## 0.10.0
 - **PlayStation and Switch controllers work without extra software.** IO Hub reads DualShock 4, DualSense (and
   DualSense Edge), Switch Pro Controllers and Joy-Cons itself, over USB or Bluetooth. No DS4Windows, BetterJoy or Steam
