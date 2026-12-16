@@ -73,25 +73,6 @@ public sealed class WowFishing : IDisposable
     /// <summary>How many of your recent splashes set your usual level.</summary>
     const int YourSplashes = 15;
 
-    /// <summary>
-    /// "Only while fishing": a bite only counts this long after your fishing cast was heard. The cast channels for 30
-    /// seconds and the bite comes within it; 2 more cover the time the cast takes to be recognised.
-    /// </summary>
-    const int CastWindowMs = 32_000;
-
-    /// <summary>
-    /// How close to the cast a sound must be. On WoW's own files: the cast alone (at 0, -12 and -24 dB) and under zone
-    /// music 6 to 20 dB quieter than it matched at 0.89 or better and within 6 dB of tone; the bite splashes, the
-    /// jump splashes, 90 s of music and 146 random game sounds came no closer than 0.72, or 8.8 dB of tone.
-    /// </summary>
-    const float CastMinCorr = 0.80f, CastMaxShapeDb = 7, CastMinRiseDb = 3;
-
-    // When the last cast was heard (Environment.TickCount64), on the matcher's thread.
-    long _lastCast = long.MinValue / 2;
-
-    /// <summary>When a fishing cast was last heard, or null if none has been yet.</summary>
-    public DateTime? LastCastAt { get; private set; }
-
     /// <summary>How loud the last splash that rumbled was, dBFS, for the meter. Null until one has.</summary>
     public float? LastSplashDb { get; private set; }
 
@@ -106,7 +87,7 @@ public sealed class WowFishing : IDisposable
     }
 
     /// <summary>The WoW triggers that are on, with their sensitivities. None stops listening. UI thread.</summary>
-    public void SetTriggers(IEnumerable<(string Id, string? Sensitivity, float? MinLevelDb, bool OnlyWhileFishing)> triggers)
+    public void SetTriggers(IEnumerable<(string Id, string? Sensitivity, float? MinLevelDb)> triggers)
     {
         var list = triggers.ToList();
         var old = _listeners;
@@ -122,7 +103,7 @@ public sealed class WowFishing : IDisposable
         _rules = list.Select(t =>
         {
             var (corr, shape, rise) = MatchRule(t.Sensitivity);
-            return new Rule(t.Id, corr, shape, rise, t.MinLevelDb, t.OnlyWhileFishing) { LastHit = oldRules.FirstOrDefault(r => r.Id == t.Id)?.LastHit ?? long.MinValue / 2 };
+            return new Rule(t.Id, corr, shape, rise, t.MinLevelDb) { LastHit = oldRules.FirstOrDefault(r => r.Id == t.Id)?.LastHit ?? long.MinValue / 2 };
         }).ToArray();
 
         if (_listeners.Length > 0 && !_timer.IsEnabled)
@@ -199,7 +180,7 @@ public sealed class WowFishing : IDisposable
         var ears = new Ears(pid);
         var ui = _timer.Dispatcher;
         var matcher = new SplashMatcher();
-        long nextQpc = 0, lastNear = 0, lastIgnored = 0, lastCastLogged = 0, lastNearCast = 0;
+        long nextQpc = 0, lastNear = 0, lastIgnored = 0;
         // The sound burst going on now, for the miss log: its best score, when it started, and whether it rumbled.
         SplashScore? burstBest = null;
         long burstStart = 0, burstLastLoud = 0;
@@ -222,7 +203,6 @@ public sealed class WowFishing : IDisposable
                 if (--pending.FramesLeft <= 0) Decide(now);
             }
             if (scored is not { } score) return;
-            HearCast(score, now);
             bool any = false;
             foreach (var rule in _rules)
             {
@@ -234,10 +214,6 @@ public sealed class WowFishing : IDisposable
                 string? quiet = rule.MinLevelDb is { } min
                     ? score.LevelDb < min ? $"below the {min:0} dBFS threshold" : null
                     : OtherAngler(score.LevelDb) is { } yours ? $"{yours - score.LevelDb:0} dB quieter than yours, someone else's" : null;
-                // Not fishing: no cast heard in the last 30 seconds.
-                long sinceCast = now - _lastCast;
-                if (quiet == null && rule.OnlyWhileFishing && sinceCast > CastWindowMs)
-                    quiet = _lastCast < 0 ? "with no fishing cast heard yet" : $"with no fishing cast heard in the last 30 s (last one {sinceCast / 1000} s ago)";
                 if (quiet != null)
                 {
                     burstHit = true;
@@ -256,26 +232,6 @@ public sealed class WowFishing : IDisposable
             }
         }
 
-        // The fishing cast: opens the window a bite counts in. One log line per cast; near misses too, at most one every
-        // 3 s, so a cast that wasn't recognised shows how far off it was.
-        void HearCast(SplashScore score, long now)
-        {
-            if (score.RiseDb < CastMinRiseDb) return;
-            if (score.CastCorr >= CastMinCorr && score.CastShapeDb <= CastMaxShapeDb)
-            {
-                _lastCast = now;
-                if (now - lastCastLogged < 2000) return;
-                lastCastLogged = now;
-                LastCastAt = DateTime.Now;
-                SwitchLog.Write($"WoW fishing: cast heard ({score.CastText})");
-            }
-            else if (score.CastCorr >= 0.7f && score.CastShapeDb <= 9 && now - lastNearCast >= 3000 && now - lastCastLogged >= 3000)
-            {
-                lastNearCast = now;
-                SwitchLog.Write($"WoW fishing: maybe a cast, not close enough ({score.CastText})");
-            }
-        }
-
         // The bite or someone jumping or landing in the water? Over the 300 ms since it matched, which it came closest
         // to. A jump splash starts much like the bite, but by then it's clearly one or the other.
         void Decide(long now)
@@ -290,7 +246,7 @@ public sealed class WowFishing : IDisposable
                 SwitchLog.Write($"WoW fishing: ignored, sounds like someone jumping or landing in the water ({heard})");
                 return;
             }
-            SwitchLog.Write($"WoW fishing: splash heard ({heard}, {(now - _lastCast) / 1000.0:0.0} s after the cast)");
+            SwitchLog.Write($"WoW fishing: splash heard ({heard})");
             foreach (var rule in c.Rules)
             {
                 rule.LastHit = now;
@@ -432,7 +388,7 @@ public sealed class WowFishing : IDisposable
     }
 
     /// <summary>A trigger's sensitivity as match limits. LastHit is only touched on the matcher's thread.</summary>
-    sealed record Rule(string Id, float MinCorr, float MaxShapeDb, float MinRiseDb, float? MinLevelDb, bool OnlyWhileFishing)
+    sealed record Rule(string Id, float MinCorr, float MaxShapeDb, float MinRiseDb, float? MinLevelDb)
     {
         public long LastHit { get; set; }
     }

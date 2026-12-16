@@ -1,7 +1,7 @@
 // Generated from WoW's own sound files. Only these measurements ship, not the sounds. See SplashMatcher for how
-// they were taken. Bite: sound kit 3355 "Fishing Hooked" (all four of its files). Cast: sound kit 3354, the
-// fishing cast. Decoys: FX_Splash_Water_Medium (kits 1090/1096), the splash of a player or creature jumping into
-// or landing in water, which is the closest thing to the bite.
+// they were taken. Bite: sound kit 3355 "Fishing Hooked" (all four of its files). Decoys: FX_Splash_Water_Medium
+// (kits 1090/1096), the splash of a player or creature jumping into or landing in water, which is the closest thing
+// to the bite.
 namespace IOHub.Integrations;
 
 static class SplashTemplates
@@ -78,24 +78,5 @@ static class SplashTemplates
         [false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, true, true, true, true, false, true, true, true, false, true, false, true, false, false, false, false, false, false, false], // FX_Splash_Water_Medium_07
         [false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, true, true, true, false, true, true, true, true, true, true, false], // FX_Splash_Water_Medium_08
         [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, true, false, false, true, false, true, true, true, true, true, true, true, true], // FX_Splash_Water_Medium_09
-    ];
-
-    /// <summary>
-    /// The fishing cast (sound kit 3354, played on you as the cast starts): a whoosh, then the line's clicks as it
-    /// spools out. Hearing it opens the window a bite can come in (the cast channels for 30 seconds).
-    /// </summary>
-    public static readonly float[][] CastLevel =
-    [
-        [-14.5f, -9.7f, -11.1f, -5.6f, -5.1f, -9.2f, -4.6f, -8.5f, -4.9f, -7.1f, -7.6f, -12.4f, -8.9f, -16.4f, -14.1f, -12.5f, -12.9f, -16.5f, -13.6f, -13.7f, -25.7f, -26.1f, -26.3f, 0.0f, -22.1f, -34.7f, -34.9f, -31.4f, -6.1f, -27.0f, -31.2f, -37.5f, -24.8f, -2.6f, -26.9f, -36.7f, -39.7f, -19.9f, -2.0f, -2.0f],
-    ];
-
-    public static readonly float[][] CastShape =
-    [
-        [-20.8f, -1.0f, -7.6f, -17.9f, -23.7f, -20.6f, -1.2f, -7.3f, -14.3f, -19.8f, -19.1f, -2.3f, -5.5f, -10.2f, -17.9f, -22.5f, -2.4f, -4.1f, -16.8f, -20.1f, -27.9f, -0.4f, -13.6f, -17.2f, -17.9f, -20.4f, -0.9f, -11.6f, -10.3f, -16.6f, -20.0f, -0.5f, -12.7f, -14.0f, -21.7f, -16.7f, -0.7f, -13.5f, -11.5f, -18.3f, -25.1f, -0.3f, -16.3f, -16.3f, -21.2f, -18.1f, -0.4f, -15.4f, -14.8f, -18.6f, -16.5f, -0.4f, -18.9f, -14.5f, -19.5f, -21.4f, -0.6f, -15.2f, -11.8f, -15.4f, -22.9f, -0.3f, -15.1f, -18.8f, -20.9f, -15.7f, -0.9f, -11.3f, -11.6f, -17.5f, -21.0f, -0.6f, -13.7f, -12.0f, -17.1f, -12.4f, -2.2f, -11.0f, -5.9f, -19.3f, -9.2f, -0.7f, -17.9f, -19.2f, -25.6f, -18.7f, -0.2f, -20.3f, -18.4f, -24.9f, -32.5f, -0.1f, -21.3f, -16.7f, -25.8f, -17.9f, -7.1f, -6.8f, -2.9f, -11.9f, -11.7f, -1.6f, -8.9f, -10.2f, -17.6f, -15.3f, -1.3f, -7.8f, -12.4f, -20.5f, -18.7f, -5.6f, -11.3f, -2.3f, -13.9f, -44.5f, -24.8f, -10.7f, -0.7f, -12.2f, -27.5f, -14.0f, -7.1f, -1.6f, -11.6f, -7.3f, -6.4f, -7.1f, -4.4f, -15.9f, -10.6f, -4.1f, -8.7f, -4.2f, -17.8f, -20.8f, -13.5f, -9.4f, -1.3f, -10.6f, -44.8f, -21.2f, -7.3f, -1.5f, -10.3f, -20.3f, -12.2f, -5.0f, -2.3f, -16.0f, -23.6f, -5.4f, -5.0f, -4.2f, -18.3f, -17.3f, -12.9f, -6.2f, -1.8f, -16.1f, -30.5f, -25.5f, -10.4f, -1.1f, -8.9f, -53.5f, -26.8f, -9.2f, -1.0f, -10.4f, -36.1f, -14.2f, -6.6f, -1.6f, -12.6f, -29.2f, -14.3f, -8.6f, -1.2f, -12.4f, -24.0f, -14.6f, -4.6f, -2.6f, -11.9f, -5.6f, -3.0f, -9.0f, -11.3f, -17.9f, -18.5f, -4.1f, -4.8f, -7.1f, -11.4f, -11.6f, -9.2f, -1.3f, -11.5f, -23.8f],
-    ];
-
-    public static readonly bool[][] CastLoud =
-    [
-        [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false, false, true, false, false, false, false, true, false, false, false, false, true, false, false, false, true, true, true],
     ];
 }

@@ -7,14 +7,8 @@ namespace IOHub.Integrations;
 /// <param name="LevelDb">The loudest of those 400 ms, dBFS.</param>
 /// <param name="Rank">How close to the bite as one number: match minus tone off / 10.</param>
 /// <param name="DecoyRank">The same against someone jumping or landing in water.</param>
-/// <param name="CastCorr">How well the loudness rose and fell like the fishing cast.</param>
-/// <param name="CastShapeDb">How far its tone was from the cast's.</param>
-public readonly record struct SplashScore(float Corr, float ShapeDb, float RiseDb, float LevelDb, float Rank, float DecoyRank,
-    float CastCorr = 0, float CastShapeDb = 99)
+public readonly record struct SplashScore(float Corr, float ShapeDb, float RiseDb, float LevelDb, float Rank, float DecoyRank)
 {
-    /// <summary>The cast part, for the log.</summary>
-    public string CastText => $"match {CastCorr:0.00}, tone off by {CastShapeDb:0.0} dB, {RiseDb:0} dB over before, peak {LevelDb:0} dBFS";
-
     /// <summary>How much closer it is to the bite than to a jump. Below 0 it sounds more like a jump.</summary>
     public float OverDecoy => Rank - DecoyRank;
 
@@ -35,8 +29,6 @@ public readonly record struct SplashScore(float Corr, float ShapeDb, float RiseD
 /// the bite. <see cref="WowFishing"/> listens 300 ms past a match and only rumbles if the sound came closer to the bite
 /// than to any of those. Footsteps in water never come close to the bite to begin with.
 ///
-/// And against the fishing cast itself (sound kit 3354), so a bite only counts within the 30 seconds a cast lasts.
-///
 /// Pure logic, fed 48 kHz stereo 16-bit audio, so it can be tested on recordings.
 /// </summary>
 public sealed class SplashMatcher
@@ -52,7 +44,6 @@ public sealed class SplashMatcher
     static readonly int[] BitReverse = MakeBitReverse();
     static readonly (float Mean, float Norm)[] TemplateStats = SplashTemplates.Level.Select(Stats).ToArray();
     static readonly (float Mean, float Norm)[] DecoyStats = SplashTemplates.DecoyLevel.Select(Stats).ToArray();
-    static readonly (float Mean, float Norm)[] CastStats = SplashTemplates.CastLevel.Select(Stats).ToArray();
 
     readonly float[] _frame = new float[Hop];
     int _filled;
@@ -140,8 +131,7 @@ public sealed class SplashMatcher
 
         var (corr, shape, rank) = Best(SplashTemplates.Level, SplashTemplates.Shape, SplashTemplates.Loud, TemplateStats, first, mean, norm);
         var (_, _, decoy) = Best(SplashTemplates.DecoyLevel, SplashTemplates.DecoyShape, SplashTemplates.DecoyLoud, DecoyStats, first, mean, norm);
-        var (castCorr, castShape, _) = Best(SplashTemplates.CastLevel, SplashTemplates.CastShape, SplashTemplates.CastLoud, CastStats, first, mean, norm);
-        return new SplashScore(corr, shape, rise, peak, rank, decoy, castCorr, castShape);
+        return new SplashScore(corr, shape, rise, peak, rank, decoy);
     }
 
     /// <summary>The closest of a set of templates to the window: loudness correlation, tone difference, and the two as one rank.</summary>

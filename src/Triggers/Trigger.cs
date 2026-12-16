@@ -102,12 +102,6 @@ public sealed class Trigger
     /// </summary>
     public float? MinLevelDb { get; set; }
 
-    /// <summary>
-    /// WoW fishing bite only: rumble only within 30 seconds of hearing your fishing cast (the cast channels for 30),
-    /// so splashes while you're not fishing don't count.
-    /// </summary>
-    public bool OnlyWhileFishing { get; set; } = true;
-
     /// <summary>True for triggers with a start and an end (Big Picture); false for one-shot key presses.</summary>
     public bool HasEnd => Kind == TriggerKind.SteamBigPicture;
 

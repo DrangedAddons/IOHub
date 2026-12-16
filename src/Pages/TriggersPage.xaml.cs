@@ -481,32 +481,8 @@ public partial class TriggersPage : UserControl
             : "Listens to WoW's own sound, so other apps don't count. This Windows can't capture WoW's sound for matching the splash itself, "
               + "so it goes by level: it only takes a loud sound after a couple of quiet seconds."));
 
-        panel.Children.Add(OnlyWhileFishing(t));
-
         // The companion addon: quiets everything but effects while a pole is in hand, so the splash stands out.
         panel.Children.Add(AddonsPage.FishIOStatus(() => OpenAddons?.Invoke()));
-    }
-
-    /// <summary>
-    /// "Only while fishing": a splash only counts within 30 seconds of IO Hub hearing your fishing cast, which is as
-    /// long as a cast lasts.
-    /// </summary>
-    UIElement OnlyWhileFishing(Trigger t)
-    {
-        var box = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var toggle = new CheckBox
-        {
-            Style = Res<Style>("Switch"), IsChecked = t.OnlyWhileFishing,
-            Content = new TextBlock { Text = "Only while fishing", FontWeight = FontWeights.SemiBold },
-        };
-        toggle.Click += (_, _) => { t.OnlyWhileFishing = toggle.IsChecked == true; Save(); };
-        box.Children.Add(toggle);
-        string last = _engine.Wow.LastCastAt is { } at ? $" Last cast heard at {at:t}." : "";
-        box.Children.Add(Note(!t.OnlyWhileFishing
-            ? "Every splash that matches rumbles, fishing or not."
-            : "Rumbles only within 30 seconds of IO Hub hearing your fishing cast (as long as a cast lasts), so splashes "
-              + "while you're not fishing are ignored. Turn this off if bites are missed with your cast's sound turned down." + last));
-        return box;
     }
 
     /// <summary>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1-beta.2
+- **The WoW fishing bite rumbles on every bite again.** *Only while fishing* is gone. Neither way of telling
+  "fishing" held up in play: 0.10.0 measured the wrong part of the sound as the background, and the cast is
+  20 dB quieter than the bite and lands under the last splash and the loot sound when you recast straight away, so
+  it was never heard. Both dropped every real bite. Now every splash that matches rumbles, as in 0.9.0: the odd
+  splash that isn't yours may rumble too, but bites aren't missed.
+- The fourth bite splash from beta.1 stays: WoW plays one of four files for a bite, and IO Hub knows all four.
+
 ## 0.10.1-beta.1
 - **WoW fishing bite rumbles again while you fish.** 0.10.0's *Only while fishing* went by how quiet WoW was just
   before a splash, expecting FishIO to have the music and ambience off. Fishing somewhere loud (or with that sound
